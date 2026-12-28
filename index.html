@@ -101,6 +101,7 @@ section.principal #btnAnalyser{font-size:19px;padding:16px 22px;border-radius:14
 <button id="btnDecouvrir">Actualiser</button>
 </div>
 <div id="msgDecouvrir" class="msg"></div>
+<button id="btnReafficher" class="secondaire" style="display:none;margin-top:8px">Réafficher les recettes masquées</button>
 <div id="listeDecouvrir" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:12px"></div>
 </section>
 
@@ -514,15 +515,26 @@ async function analyser(corps){
 
 
 let videosDecouvrir=[], familleDecouvrir="";
+let masqueesDecouvrir=[];
+try{ masqueesDecouvrir=JSON.parse(localStorage.getItem("decouvrir-masquees")||"[]"); }catch(e){ masqueesDecouvrir=[]; }
 function afficherDecouvrir(){
-  const liste=videosDecouvrir.filter(v=>!familleDecouvrir||v.famille===familleDecouvrir);
+  const liste=videosDecouvrir.filter(v=>(!familleDecouvrir||v.famille===familleDecouvrir)&&!masqueesDecouvrir.includes(v.lien));
+  const btnR=$("btnReafficher");
+  btnR.style.display=masqueesDecouvrir.length?"":"none";
+  btnR.textContent="Réafficher les recettes masquées ("+masqueesDecouvrir.length+")";
   $("listeDecouvrir").innerHTML=liste.map(v=>
     '<div style="border:1px solid var(--bord);border-radius:14px;overflow:hidden;background:#fff">'+
     '<img src="'+echapper(v.photo)+'" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block">'+
     '<div style="padding:10px"><strong>'+echapper(v.titre)+'</strong><br><small>'+echapper(v.chaine)+' · '+echapper(v.famille)+(v.publie?' · '+new Date(v.publie).toLocaleDateString("fr-FR"):"")+'</small>'+
     '<div class="rangee" style="margin-top:8px"><button data-analyser="'+echapper(v.lien)+'">Analyser</button>'+
-    '<a href="'+echapper(v.lien)+'" target="_blank" rel="noopener"><button class="secondaire" type="button">Voir la vidéo</button></a></div></div></div>'
+    '<a href="'+echapper(v.lien)+'" target="_blank" rel="noopener"><button class="secondaire" type="button">Voir la vidéo</button></a>'+
+    '<button class="secondaire" data-masquer="'+echapper(v.lien)+'">✕ Masquer</button></div></div></div>'
   ).join("")||"<p>Aucune vidéo pour le moment.</p>";
+  document.querySelectorAll("[data-masquer]").forEach(b=>b.onclick=()=>{
+    masqueesDecouvrir.push(b.dataset.masquer);
+    try{ localStorage.setItem("decouvrir-masquees",JSON.stringify(masqueesDecouvrir)); }catch(e){}
+    afficherDecouvrir();
+  });
   document.querySelectorAll("[data-analyser]").forEach(b=>b.onclick=()=>{
     $("lien").value=b.dataset.analyser;
     window.scrollTo({top:0,behavior:"smooth"});
@@ -542,6 +554,7 @@ async function chargerDecouvrir(){
   }catch(e){ message($("msgDecouvrir"),e.message,"erreur"); }
 }
 $("btnDecouvrir").onclick=chargerDecouvrir;
+$("btnReafficher").onclick=()=>{ masqueesDecouvrir=[]; try{ localStorage.removeItem("decouvrir-masquees"); }catch(e){} afficherDecouvrir(); };
 document.querySelectorAll(".filtreDecouvrir").forEach(b=>b.onclick=()=>{ familleDecouvrir=b.dataset.famille; afficherDecouvrir(); });
 chargerDecouvrir();
 
