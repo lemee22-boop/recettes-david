@@ -200,7 +200,7 @@ async function charger(){
   }
   recettes=recettes.map(normaliserRecette);
   await chargerPlanning();
-  afficherCategories(); afficher(); afficherPlanning(); afficherCourses();
+  afficherCategories(); afficher(); afficherPlanning(); afficherDecouvrir(); afficherCourses();
 }
 async function chargerPlanning(){
   if(!EN_LIGNE) return;
@@ -518,7 +518,8 @@ let videosDecouvrir=[], familleDecouvrir="";
 let masqueesDecouvrir=[];
 try{ masqueesDecouvrir=JSON.parse(localStorage.getItem("decouvrir-masquees")||"[]"); }catch(e){ masqueesDecouvrir=[]; }
 function afficherDecouvrir(){
-  const liste=videosDecouvrir.filter(v=>(!familleDecouvrir||v.famille===familleDecouvrir)&&!masqueesDecouvrir.includes(v.lien));
+  const dejaEnregistrees=new Set(recettes.map(r=>r.lien_video).filter(Boolean));
+  const liste=videosDecouvrir.filter(v=>(!familleDecouvrir||v.famille===familleDecouvrir)&&!masqueesDecouvrir.includes(v.lien)&&!dejaEnregistrees.has(v.lien));
   const btnR=$("btnReafficher");
   btnR.style.display=masqueesDecouvrir.length?"":"none";
   btnR.textContent="Réafficher les recettes masquées ("+masqueesDecouvrir.length+")";
