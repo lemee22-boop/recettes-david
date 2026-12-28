@@ -92,6 +92,19 @@ section.principal #btnAnalyser{font-size:19px;padding:16px 22px;border-radius:14
 </section>
 
 <section>
+<h2>🧭 Découvrir</h2>
+<p>Les dernières recettes des chaînes que tu suis, asiatiques et européennes. Touche « Analyser » pour remplir la fiche sans copier-coller.</p>
+<div class="rangee">
+<button class="secondaire filtreDecouvrir" data-famille="">Tout</button>
+<button class="secondaire filtreDecouvrir" data-famille="Asiatique">Asiatique</button>
+<button class="secondaire filtreDecouvrir" data-famille="Européen">Européen</button>
+<button id="btnDecouvrir">Actualiser</button>
+</div>
+<div id="msgDecouvrir" class="msg"></div>
+<div id="listeDecouvrir" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:12px"></div>
+</section>
+
+<section>
 <h2>🔎 Rechercher</h2>
 <input id="recherche" type="search" placeholder="Ingrédient, plat, mot-clé… par exemple poulet, chocolat, rapide">
 <div class="rangee" style="margin-top:10px">
@@ -499,6 +512,39 @@ async function analyser(corps){
   return data.recette||data;
 }
 
+
+let videosDecouvrir=[], familleDecouvrir="";
+function afficherDecouvrir(){
+  const liste=videosDecouvrir.filter(v=>!familleDecouvrir||v.famille===familleDecouvrir);
+  $("listeDecouvrir").innerHTML=liste.map(v=>
+    '<div style="border:1px solid var(--bord);border-radius:14px;overflow:hidden;background:#fff">'+
+    '<img src="'+echapper(v.photo)+'" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block">'+
+    '<div style="padding:10px"><strong>'+echapper(v.titre)+'</strong><br><small>'+echapper(v.chaine)+' · '+echapper(v.famille)+(v.publie?' · '+new Date(v.publie).toLocaleDateString("fr-FR"):"")+'</small>'+
+    '<div class="rangee" style="margin-top:8px"><button data-analyser="'+echapper(v.lien)+'">Analyser</button>'+
+    '<a href="'+echapper(v.lien)+'" target="_blank" rel="noopener"><button class="secondaire" type="button">Voir la vidéo</button></a></div></div></div>'
+  ).join("")||"<p>Aucune vidéo pour le moment.</p>";
+  document.querySelectorAll("[data-analyser]").forEach(b=>b.onclick=()=>{
+    $("lien").value=b.dataset.analyser;
+    window.scrollTo({top:0,behavior:"smooth"});
+    $("btnAnalyser").click();
+  });
+}
+async function chargerDecouvrir(){
+  if(!EN_LIGNE){ message($("msgDecouvrir"),"Découvrir arrivera à la mise en ligne.","info"); return; }
+  message($("msgDecouvrir"),"Chargement des dernières vidéos…","info");
+  try{
+    const r=await fetch(SUPABASE_URL+"/functions/v1/"+FONCTION_ANALYSE,{method:"POST",headers:{apikey:SUPABASE_CLE_PUBLISHABLE,Authorization:"Bearer "+SUPABASE_CLE_PUBLISHABLE,"Content-Type":"application/json"},body:JSON.stringify({action:"decouvrir"})});
+    const d=await r.json();
+    if(!r.ok||d.erreur) throw new Error(d.erreur||"Découvrir indisponible pour le moment.");
+    videosDecouvrir=d.videos||[];
+    message($("msgDecouvrir"),videosDecouvrir.length+" vidéos récentes.","ok");
+    afficherDecouvrir();
+  }catch(e){ message($("msgDecouvrir"),e.message,"erreur"); }
+}
+$("btnDecouvrir").onclick=chargerDecouvrir;
+document.querySelectorAll(".filtreDecouvrir").forEach(b=>b.onclick=()=>{ familleDecouvrir=b.dataset.famille; afficherDecouvrir(); });
+chargerDecouvrir();
+
 $("btnAnalyser").onclick=async()=>{
   const lien=$("lien").value.trim();
   if(!lien){ message($("msgAjout"),"Colle d'abord le lien de la recette.","erreur"); return; }
@@ -508,7 +554,8 @@ $("btnAnalyser").onclick=async()=>{
     const fiche=await analyser({lien});
     fiche.lien_video=fiche.lien_video||lien;
     remplirFormulaire(fiche); $("lien").value="";
-    message($("msgAjout"),"Fiche remplie : corrige ce qu'il faut, puis enregistre.","ok");
+    if(!(fiche.ingredients||[]).length && !(fiche.etapes||[]).length){ message($("msgAjout"),"La description de cette publication ne contient pas la recette, elle est seulement dans la vidéo, qu'Instagram ne laisse pas lire au serveur. J'ai gardé le titre, la photo et le lien : fais des captures d'écran des ingrédients et des étapes dans la vidéo, puis analyse-les ci-dessous, ou remplis à la main.","erreur"); }
+    else message($("msgAjout"),"Fiche remplie : corrige ce qu'il faut, puis enregistre.","ok");
   }catch(e){
     remplirFormulaire({titre:titreDepuisLien(lien),ingredients:[],etapes:[],categories:[],mots_cles:[],lien_video:lien});
     message($("msgAjout"),e.message+" Tu peux remplir à la main ou analyser une capture d'écran, le lien vidéo est conservé.","erreur");
