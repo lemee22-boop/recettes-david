@@ -199,8 +199,9 @@ async function charger(){
     $("bandeauDemo").className="msg info";
   }
   recettes=recettes.map(normaliserRecette);
+  afficherCategories(); afficher(); afficherDecouvrir();
   await chargerPlanning();
-  afficherCategories(); afficher(); afficherPlanning(); afficherDecouvrir(); afficherCourses();
+  afficherPlanning(); afficherCourses();
 }
 async function chargerPlanning(){
   if(!EN_LIGNE) return;
@@ -518,8 +519,9 @@ let videosDecouvrir=[], familleDecouvrir="";
 let masqueesDecouvrir=[];
 try{ masqueesDecouvrir=JSON.parse(localStorage.getItem("decouvrir-masquees")||"[]"); }catch(e){ masqueesDecouvrir=[]; }
 function afficherDecouvrir(){
-  const dejaEnregistrees=new Set(recettes.map(r=>r.lien_video).filter(Boolean));
-  const liste=videosDecouvrir.filter(v=>(!familleDecouvrir||v.famille===familleDecouvrir)&&!masqueesDecouvrir.includes(v.lien)&&!dejaEnregistrees.has(v.lien));
+  const idVideo=u=>{ const m=String(u||"").match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{6,})/); return m?m[1]:String(u||""); };
+  const dejaEnregistrees=new Set(recettes.map(r=>idVideo(r.lien_video)).filter(Boolean));
+  const liste=videosDecouvrir.filter(v=>(!familleDecouvrir||v.famille===familleDecouvrir)&&!masqueesDecouvrir.includes(v.lien)&&!dejaEnregistrees.has(idVideo(v.lien)));
   const btnR=$("btnReafficher");
   btnR.style.display=masqueesDecouvrir.length?"":"none";
   btnR.textContent="Réafficher les recettes masquées ("+masqueesDecouvrir.length+")";
@@ -626,7 +628,7 @@ $("btnEnregistrer").onclick=async()=>{
     await persister(r); sauverLocal();
     $("formulaire").hidden=true; editionId=null;
     message($("msgAjout"),"Recette enregistrée : "+titre,"ok");
-    afficherCategories(); afficher(); afficherPlanning();
+    afficherCategories(); afficher(); afficherPlanning(); afficherDecouvrir();
   }catch(e){ message($("msgAjout"),e.message,"erreur"); }
 };
 
