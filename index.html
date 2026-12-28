@@ -536,6 +536,7 @@ function afficherDecouvrir(){
   document.querySelectorAll("[data-masquer]").forEach(b=>b.onclick=()=>{
     masqueesDecouvrir.push(b.dataset.masquer);
     try{ localStorage.setItem("decouvrir-masquees",JSON.stringify(masqueesDecouvrir)); }catch(e){}
+    if(EN_LIGNE) fetch(SUPABASE_URL+"/rest/v1/masquees_david",{method:"POST",headers:{apikey:SUPABASE_CLE_PUBLISHABLE,Authorization:"Bearer "+SUPABASE_CLE_PUBLISHABLE,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates"},body:JSON.stringify({lien:b.dataset.masquer})}).catch(()=>{});
     afficherDecouvrir();
   });
   document.querySelectorAll("[data-analyser]").forEach(b=>b.onclick=()=>{
@@ -544,8 +545,16 @@ function afficherDecouvrir(){
     $("btnAnalyser").click();
   });
 }
+async function chargerMasquees(){
+  if(!EN_LIGNE) return;
+  try{
+    const r=await fetch(SUPABASE_URL+"/rest/v1/masquees_david?select=lien",{headers:{apikey:SUPABASE_CLE_PUBLISHABLE,Authorization:"Bearer "+SUPABASE_CLE_PUBLISHABLE}});
+    if(r.ok){ const lignes=await r.json(); masqueesDecouvrir=lignes.map(x=>x.lien); afficherDecouvrir(); }
+  }catch(e){ /* table pas encore créée, on garde la liste locale */ }
+}
 async function chargerDecouvrir(){
   if(!EN_LIGNE){ message($("msgDecouvrir"),"Découvrir arrivera à la mise en ligne.","info"); return; }
+  chargerMasquees();
   message($("msgDecouvrir"),"Chargement des dernières vidéos…","info");
   try{
     const r=await fetch(SUPABASE_URL+"/functions/v1/"+FONCTION_ANALYSE,{method:"POST",headers:{apikey:SUPABASE_CLE_PUBLISHABLE,Authorization:"Bearer "+SUPABASE_CLE_PUBLISHABLE,"Content-Type":"application/json"},body:JSON.stringify({action:"decouvrir"})});
@@ -557,7 +566,7 @@ async function chargerDecouvrir(){
   }catch(e){ message($("msgDecouvrir"),e.message,"erreur"); }
 }
 $("btnDecouvrir").onclick=chargerDecouvrir;
-$("btnReafficher").onclick=()=>{ masqueesDecouvrir=[]; try{ localStorage.removeItem("decouvrir-masquees"); }catch(e){} afficherDecouvrir(); };
+$("btnReafficher").onclick=()=>{ masqueesDecouvrir=[]; try{ localStorage.removeItem("decouvrir-masquees"); }catch(e){} if(EN_LIGNE) fetch(SUPABASE_URL+"/rest/v1/masquees_david?lien=neq.",{method:"DELETE",headers:{apikey:SUPABASE_CLE_PUBLISHABLE,Authorization:"Bearer "+SUPABASE_CLE_PUBLISHABLE}}).catch(()=>{}); afficherDecouvrir(); };
 document.querySelectorAll(".filtreDecouvrir").forEach(b=>b.onclick=()=>{ familleDecouvrir=b.dataset.famille; afficherDecouvrir(); });
 chargerDecouvrir();
 
