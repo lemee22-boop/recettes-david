@@ -522,8 +522,9 @@ function afficherDecouvrir(){
   const idVideo=u=>{ const m=String(u||"").match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{6,})/); return m?m[1]:String(u||""); };
   const dejaEnregistrees=new Set(recettes.map(r=>idVideo(r.lien_video)).filter(Boolean));
   const liste=videosDecouvrir.filter(v=>(!familleDecouvrir||v.famille===familleDecouvrir)&&!masqueesDecouvrir.includes(v.lien)&&!dejaEnregistrees.has(idVideo(v.lien)));
+  if(videosDecouvrir.length) message($("msgDecouvrir"),liste.length+" vidéos récentes.","ok");
   const btnR=$("btnReafficher");
-  btnR.style.display=masqueesDecouvrir.length?"":"none";
+  btnR.style.display="none";
   btnR.textContent="Réafficher les recettes masquées ("+masqueesDecouvrir.length+")";
   $("listeDecouvrir").innerHTML=liste.map(v=>
     '<div style="border:1px solid var(--bord);border-radius:14px;overflow:hidden;background:#fff">'+
@@ -549,7 +550,12 @@ async function chargerMasquees(){
   if(!EN_LIGNE) return;
   try{
     const r=await fetch(SUPABASE_URL+"/rest/v1/masquees_david?select=lien",{headers:{apikey:SUPABASE_CLE_PUBLISHABLE,Authorization:"Bearer "+SUPABASE_CLE_PUBLISHABLE}});
-    if(r.ok){ const lignes=await r.json(); masqueesDecouvrir=lignes.map(x=>x.lien); afficherDecouvrir(); }
+    if(r.ok){ const lignes=await r.json(); const enBase=lignes.map(x=>x.lien);
+      const locales=masqueesDecouvrir.filter(l=>!enBase.includes(l));
+      masqueesDecouvrir=[...new Set([...enBase,...masqueesDecouvrir])];
+      try{ localStorage.setItem("decouvrir-masquees",JSON.stringify(masqueesDecouvrir)); }catch(e){}
+      for(const lien of locales){ fetch(SUPABASE_URL+"/rest/v1/masquees_david",{method:"POST",headers:{apikey:SUPABASE_CLE_PUBLISHABLE,Authorization:"Bearer "+SUPABASE_CLE_PUBLISHABLE,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates"},body:JSON.stringify({lien})}).catch(()=>{}); }
+      afficherDecouvrir(); }
   }catch(e){ /* table pas encore créée, on garde la liste locale */ }
 }
 async function chargerDecouvrir(){
